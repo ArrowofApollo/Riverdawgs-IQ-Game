@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="RiverDawgs IQ">
 <title>RiverDawgs Baseball IQ — Player Edition</title>
-<meta name="claude:search" content="Player edition of the RiverDawgs baseball awareness game for a youth team. Players watch a play animate on a diagram field, hear the question and four answers read aloud, and pick on a 30-second clock in a game-show format, then see the correct play. They play 10-question rounds with a code or a 100-play gauntlet, and copy a score code to text to the coach.">
+<meta name="claude:search" content="Player edition of the RiverDawgs baseball awareness game for a youth team. Players watch a play animate on a diagram field, hear the question and four answers read aloud, and pick on a 30-second clock in a game-show format, then see the correct play. They play practice rounds of 10 or a gauntlet that restarts on a miss, and earn a code for the coach when they set a new high score.">
 <style>
 :root{--red:#eb001a;--red2:#b80014;--blk:#111;--ink:#282828;--gray:#bebebe;--line:#d6d6d6;--bg:#f1f1f1;--green:#2e9e44;--ball:#7fb241;color-scheme:light}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -66,15 +66,13 @@ input,select,textarea{font:inherit;color:var(--ink)}
     </div>
     <div class="cards">
       <div class="card">
-        <h2>Compete in a round</h2>
-        <label class="lab" for="codeIn">Round code from your coach</label>
-        <div class="row"><input class="inp" id="codeIn" inputmode="numeric" maxlength="4" placeholder="1234" autocomplete="off"><button class="btn red" id="btnJoin" style="margin-top:0">Play</button></div>
-        <div class="note">Same code = same 10 plays for everyone. Scores go to the coach's scoreboard.</div>
-        <button class="btn ghost" id="btnQuick">Quick round (random 10)</button>
+        <h2>Practice round</h2>
+        <div class="note" style="margin-top:0">10 random plays. Just for practice — learn the plays, then take on the Gauntlet.</div>
+        <button class="btn red" id="btnRound">Play a round</button>
       </div>
       <div class="card">
         <h2>The Gauntlet</h2>
-        <div class="note" style="margin-top:0">Every play in the guidebook, in a row. Miss one and you go back to Question 1.</div>
+        <div class="note" style="margin-top:0">Every play in the guidebook, in a row. Miss one and you go back to Question 1. Beat your high score to earn a code to send Coach.</div>
         <button class="btn" id="btnGauntlet">Start the Gauntlet</button>
       </div>
       <div class="card" id="coachCard">
@@ -224,18 +222,17 @@ table.lb td.n{text-align:right;font-weight:700}
   <div class="top"><div class="in"><button class="tb" id="btnCoachBack" aria-label="Back">←</button><img data-lg alt=""><span class="t">Coach</span><span class="stat" id="liveTag">…</span></div></div>
   <div class="wrap">
     <div class="tabs" id="tabs">
-      <button class="tab on" data-tab="round">Round</button><button class="tab" data-tab="players">Players</button>
+      <button class="tab on" data-tab="round">Code check</button><button class="tab" data-tab="players">Players</button>
       <button class="tab" data-tab="questions">Tough plays</button><button class="tab" data-tab="gauntlet">Gauntlet</button>
       <button class="tab" data-tab="plays">Plays</button>
     </div>
     <div id="tRound">
-      <div class="card"><div class="row" style="align-items:center">
-        <div><div class="lab">Round code</div><div class="code" id="coachCode">----</div></div>
-        <div><button class="btn red" id="btnNewCode" style="margin-top:0">New round</button><input class="inp" id="coachCodeIn" inputmode="numeric" maxlength="4" placeholder="or type a code" style="margin-top:8px;font-size:16px"></div>
-      </div><div class="note">Players type this code on their own device and tap Play. The board updates as they finish.</div></div>
-      <div class="card" style="margin-top:14px"><h2>Scoreboard</h2><div id="roundLb"></div></div>
-      <div class="card" style="margin-top:14px"><h2>Add score codes from parents</h2><textarea class="inp" id="impBox" rows="3" placeholder="Paste one or more RDIQ1… codes"></textarea><button class="btn red" id="impBtn">Add scores</button><div class="note" id="impNote">Scores sent by text show up on every coach screen.</div></div>
-      <div class="card" style="margin-top:14px"><h2>Who got what</h2><div class="grid scroll" id="roundGrid"></div><div id="roundDetail"></div></div>
+      <div class="card"><h2>Check a Gauntlet code</h2>
+        <label class="lab" for="chkIn">Code a player texted you</label>
+        <div class="row"><input class="inp" id="chkIn" inputmode="numeric" maxlength="5" placeholder="12345" autocomplete="off"><button class="btn red" id="chkBtn" style="margin-top:0">Check</button></div>
+        <div id="chkOut" style="margin-top:12px"></div>
+        <div class="note">Each streak length has its own 5-digit code. A real code means the player reached exactly that many in a row.</div>
+      </div>
     </div>
     <div id="tPlayers" style="display:none"><div class="card"><h2>All players</h2><div id="playersLb"></div><div id="playerDetail"></div></div></div>
     <div id="tQuestions" style="display:none"><div class="card"><h2>Most-missed plays</h2><div id="qLb"></div></div></div>
@@ -1006,10 +1003,10 @@ function playerName(){return($('nameIn').value||'').trim().slice(0,20)}
 function needName(){const n=playerName();if(!n){$('nameErr').style.display='block';$('nameIn').focus();return null}$('nameErr').style.display='none';store.set('name',n);return n}
 function roundIds(code){const r=rng(hashStr('RD-'+code));return shuffle(ACTIVE.map(s=>s.id),r).slice(0,Math.min(10,ACTIVE.length))}
 function newCode(){return String(1000+Math.floor(Math.random()*9000))}
-function startRound(code){const name=needName();if(!name)return;const ids=roundIds(code);
-  G={mode:'round',name,code,list:ids.map(i=>clone(BYID[i])),i:0,score:0,results:[],used5050:false,seed:hashStr('opts-'+code)};begin()}
+function startRound(){const name=needName();if(!name)return;const ids=shuffle(ACTIVE.map(s=>s.id),Math.random).slice(0,Math.min(10,ACTIVE.length));
+  G={mode:'round',name,code:'',list:ids.map(i=>clone(BYID[i])),i:0,score:0,results:[],used5050:false};begin()}
 function startGauntlet(){const name=needName();if(!name)return;
-  G={mode:'gauntlet',name,list:ACTIVE.map(clone),i:0,score:0,results:[],used5050:false,seed:Math.floor(Math.random()*1e9),best:store.get('best_'+name.toLowerCase(),0)};begin()}
+  G={mode:'gauntlet',name,list:ACTIVE.map(clone),i:0,score:0,results:[],used5050:false,seed:Math.floor(Math.random()*1e9),best:store.get('best_'+name.toLowerCase(),0)};G.startBest=G.best;begin()}
 function begin(){try{actx&&actx.resume()}catch(e){}show('sGame');loadQ()}
 function drawLadder(){const L=$('ladder');L.innerHTML='';
   if(G.mode==='gauntlet'){L.innerHTML=`<span class="stat" style="border:1px solid #bebebe">Streak ${G.i} / ${G.list.length}</span><span class="stat" style="border:1px solid #bebebe">Best ${G.best}</span>`;return}
@@ -1068,20 +1065,25 @@ function next(){stopSpeak();
 function endRound(){
   const correct=G.results.filter(r=>r.ok).length,tot=G.list.length;
   saveResult({type:'round',code:G.code,name:G.name,score:G.score,correct,total:tot,answers:G.results.map(r=>({q:r.q,qt:r.qt,ok:r.ok,pick:r.pick})),ts:Date.now()});
-  let h=`<img src="${LOGO}" alt=""><h2>Round complete</h2><p>${esc(G.name)} · Round ${esc(G.code)}</p><div class="huge">${correct}/${tot}</div><p>${G.score} points</p>`;
+  let h=`<img src="${LOGO}" alt=""><h2>Round complete</h2><p>${esc(G.name)} · Practice round</p><div class="huge">${correct}/${tot}</div><p>${G.score} points</p>`;
   const missed=G.results.filter(r=>!r.ok);
   if(missed.length){h+='<p style="color:#000;font-weight:700;margin-top:12px">Plays to study</p>';missed.forEach(r=>{const s=G.list.find(x=>x.id===r.q);h+=`<div class="miss"><b>${esc(RUN_TXT[s.r])}, ${esc(OUT_TXT[s.o])} — ${esc(s.q)}</b>Answer: ${esc(s.a[0])}<br><span style="color:#777">You said: ${esc(r.pick)}</span></div>`})}
   else h+='<p style="color:#2e9e44;font-weight:700">PERFECT ROUND!</p>';
-  h+=codeHtml(lastDoc)+'<button class="btn red" id="endHome">Done</button>';openOv(h);wireCode();$('endHome').onclick=()=>{closeOv();goHome()};
+  h+='<div class="row"><button class="btn ghost" id="endHome">Done</button><button class="btn red" id="endAgain">Play another round</button></div>';openOv(h);$('endAgain').onclick=()=>{closeOv();startRound()};$('endHome').onclick=()=>{closeOv();goHome()};
   speak(`Round complete. ${correct} out of ${tot}. ${G.score} points.`)}
+const GX=[257421, 235708, 152559, 180917, 149674, 247988, 132160, 152684, 146604, 169729, 152852, 188417, 252211, 135192, 232765, 147821, 187533, 160680, 142388, 158068, 158917, 233125, 149049, 184943, 237723, 139095, 186308, 261649, 258894, 230505, 170785, 141656, 229826, 156392, 147890, 167759, 154862, 205917, 248696, 246827, 249085, 138652, 162076, 143836, 253520, 247511, 186185, 137513, 231185, 138778, 261146, 258943, 135369, 245134, 169366, 140795, 136024, 170326, 150150, 183652, 160133, 234449, 139597, 150851, 239530, 151265, 193653, 135519, 237554, 136032, 156545, 194350, 150841, 135991, 147386, 135626, 181231, 233806, 252513, 156789, 247140, 255128, 256512, 260743, 158092, 234139, 245662, 193799, 148027, 193250, 261521, 148826, 231701, 158353, 186745, 138001, 134832, 144402, 233040, 143012, 148493, 258129, 190668, 260859, 148499, 160603, 235762, 183993, 251917, 244689, 166023, 259439, 170342, 190508, 158776, 140022, 133385, 196032, 237662, 196192, 240548, 155950, 242669, 157148, 154111, 137394, 254042, 186698, 240976, 147279, 189115, 181012, 243860, 258491, 232121, 245227, 192238, 169202, 182045, 133533, 250502, 261125, 251696, 250401, 181340, 189987, 205173, 169258, 185818, 135537];
+function gcode(n){return n>=1&&n<=GX.length?String(GX[n-1]^173555):null}
+function gcheck(c){c=parseInt(c,10);const i=GX.findIndex(x=>(x^173555)===c);return i<0?0:i+1}
+function hsHtml(streak){const c=gcode(streak);if(streak>0&&streak>(G.startBest||0)&&c)return `<div style="border:3px solid #000;border-top:7px solid #eb001a;padding:12px;margin:12px 0;text-align:center"><div style="font-weight:700;color:#eb001a">NEW HIGH SCORE!</div><div style="font-size:13px;color:#555">Your Gauntlet code</div><div id="hsCode" style="font-size:44px;font-weight:700;letter-spacing:6px;color:#000">${c}</div><button class="btn" id="hsCopy" style="margin-top:6px">Copy code</button><div class="note">Text Coach your name and this code.</div></div>`;return `<p class="note">Your high score is ${Math.max(G.startBest||0,streak)}. Beat it to earn a new code for Coach.</p>`}
+function wireHs(){const b=$('hsCopy');if(!b)return;b.onclick=()=>{const t=$('hsCode').textContent;try{navigator.clipboard.writeText((G?G.name+' — ':'')+'Gauntlet code '+t).then(()=>toast('Copied — paste it in a text to Coach'),()=>toast('Write down: '+t))}catch(e){toast('Write down: '+t)}}}
 function endGauntlet(won){
   const streak=G.i;saveResult({type:'gauntlet',name:G.name,streak,complete:won,missed:won?null:G.list[G.i].id,ts:Date.now()});
   let h=`<img src="${LOGO}" alt="">`;
   if(won)h+=`<h2>Gauntlet cleared!</h2><div class="huge">${streak}/${G.list.length}</div><p>${esc(G.name)} knows every play.</p>`;
   else{const s=G.list[G.i];h+=`<h2>Back to Question 1</h2><p>${esc(G.name)}'s streak</p><div class="huge">${streak}</div><p>Best: ${G.best}</p><div class="miss"><b>The one that got you: ${esc(s.q)}</b>Answer: ${esc(s.a[0])}</div>`}
-  h+=codeHtml(lastDoc)+`<div class="row"><button class="btn ghost" id="endHome">Home</button><button class="btn red" id="endAgain">${won?'Run it again':'Try again'}</button></div>`;
-  openOv(h);wireCode();$('endAgain').onclick=()=>{closeOv();startGauntlet()};$('endHome').onclick=()=>{closeOv();goHome()};
-  speak(won?'Gauntlet cleared!':`Back to question one! Your streak was ${streak}.`)}
+  h+=hsHtml(streak)+`<div class="row"><button class="btn ghost" id="endHome">Home</button><button class="btn red" id="endAgain">${won?'Run it again':'Try again'}</button></div>`;
+  openOv(h);wireHs();$('endAgain').onclick=()=>{closeOv();startGauntlet()};$('endHome').onclick=()=>{closeOv();goHome()};
+  speak((won?'Gauntlet cleared!':`Back to question one! Your streak was ${streak}.`)+(streak>(G.startBest||0)&&gcode(streak)?' New high score! Send your code to Coach.':''))}
 function goHome(){stopSpeak();clearInterval(timer);timer=null;GF.anim++;G=null;curS=null;show('sHome')}
 
 /* ---------- storage ---------- */
@@ -1133,22 +1135,7 @@ const nm=n=>String(n||'').slice(0,20);
 function qLabel(id,fallback){const s=findQ(id);return s?s.q:(fallback||'(deleted play)')}
 function renderCoach(){
   if(!$('sCoach').classList.contains('on'))return;
-  $('coachCode').textContent=coachCode||'----';
   const rounds=ALL.filter(r=>r&&r.type==='round'&&Array.isArray(r.answers));
-  const inR=rounds.filter(r=>String(r.code)===String(coachCode));const best={};
-  inR.forEach(r=>{const k=nm(r.name).toLowerCase();if(!best[k]||r.score>best[k].score)best[k]=r});
-  const list=Object.values(best).sort((a,b)=>b.score-a.score);
-  if(!coachCode)$('roundLb').innerHTML='<div class="note">Tap New round to get a code.</div>';
-  else if(!list.length)$('roundLb').innerHTML='<div class="note">Waiting for players to finish round '+esc(coachCode)+'…</div>';
-  else $('roundLb').innerHTML='<table class="lb"><tr><th>#</th><th>Player</th><th style="text-align:right">Right</th><th style="text-align:right">Points</th></tr>'+list.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(nm(r.name))}</td><td class="n">${Number(r.correct)||0}/${Number(r.total)||10}</td><td class="n">${Number(r.score)||0}</td></tr>`).join('')+'</table>';
-  const ids=list.length?list[0].answers.map(a=>a.q):[];
-  if(list.length){
-    let h='<table><tr><th>Player</th>'+ids.map((q,i)=>`<th><button class="lnk" data-q="${esc(q)}">Q${i+1}</button></th>`).join('')+'</tr>';
-    list.forEach(r=>{const m={};r.answers.forEach(a=>m[a.q]=a);h+=`<tr><td class="nm">${esc(nm(r.name))}</td>`+ids.map(q=>{const a=m[q];return`<td>${a?`<span class="cell ${a.ok?'ok':'no'}">${a.ok?'✓':'✗'}</span>`:'–'}</td>`}).join('')+'</tr>'});
-    $('roundGrid').innerHTML=h+'</table>';
-    $('roundGrid').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{selQ=b.dataset.q;qDetail(list)});
-    if(selQ&&ids.includes(selQ))qDetail(list);else $('roundDetail').innerHTML='<div class="note">Tap a question number to see the play and who missed it.</div>';
-  }else{$('roundGrid').innerHTML='';$('roundDetail').innerHTML=''}
   const P={};rounds.forEach(r=>{const k=nm(r.name).toLowerCase();P[k]=P[k]||{name:nm(r.name),rounds:0,right:0,total:0,pts:0,miss:{}};const p=P[k];p.rounds++;p.pts+=Number(r.score)||0;r.answers.forEach(a=>{p.total++;if(a.ok)p.right++;else p.miss[a.q]=(p.miss[a.q]||{n:0,qt:a.qt}),p.miss[a.q].n++})});
   const G2={};ALL.filter(r=>r&&r.type==='gauntlet').forEach(r=>{const k=nm(r.name).toLowerCase();G2[k]=Math.max(G2[k]||0,Number(r.streak)||0)});
   const pl=Object.values(P).sort((a,b)=>b.right/b.total-a.right/a.total);
@@ -1274,7 +1261,7 @@ function nearestDot(p,filter){let best=null,bd=22;Object.keys(EF.dots).forEach(w
 $('edField').addEventListener('pointerdown',e=>{
   if(!ED)return;const p=svgPoint($('edField'),e);
   if(edStep===1){
-    if(mode1==='ball'){ED.h.at=rnd(p);ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;if(!ED.h.f.length){let b=null,bd=1e9;FIELDERS.forEach(f=>{const d=dist(ED.start[f],p);if(d<bd){bd=d;b=f}});ED.h.f=[b]}drawEditor();return}
+    if(mode1==='ball'){ED.h.at=rnd(p);ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;if(!ED.h.f.length){let b=null,bd=1e9;FIELDERS.forEach(f=>{const d=dist(ED.start[f],p);if(d<bd){bd=d;b=f}});ED.h.f=[b]}drawEditor();return}
     const w=nearestDot(p,w=>FIELDERS.includes(w));if(w){drag={w,step:1};$('edField').setPointerCapture(e.pointerId)}
   } else if(edStep===3){
     if(mode3==='move'){const w=nearestDot(p);if(w){drag={w,step:3};$('edField').setPointerCapture(e.pointerId)}}
@@ -1313,20 +1300,14 @@ $('edSave').onclick=async()=>{
 /* ---------- wiring ---------- */
 function pickTab(t){coachTab=t;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));['round','players','questions','gauntlet','plays'].forEach(k=>$('t'+k[0].toUpperCase()+k.slice(1)).style.display=k===t?'':'none');renderCoach();renderPlays()}
 $('nameIn').value=store.get('name','');setVoiceUI();
-$('btnJoin').onclick=()=>{const c=($('codeIn').value||'').replace(/\D/g,'');if(c.length!==4){toast('Enter the 4-digit round code');$('codeIn').focus();return}startRound(c)};
-$('codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('btnJoin').click()});
-$('btnQuick').onclick=()=>{const c=newCode();toast('Round code '+c+' — friends can join with it!',3500);startRound(c)};
+$('btnRound').onclick=()=>startRound();
 $('btnGauntlet').onclick=startGauntlet;
 $('btnCoach').onclick=()=>{show('sCoach');pickTab('round')};
 $('btnPlays').onclick=()=>{show('sCoach');pickTab('plays')};
 $('btnCoachBack').onclick=goHome;
-$('impBtn').onclick=async()=>{const codes=($('impBox').value.match(/RDIQ1\.[A-Za-z0-9_-]+/g)||[]);if(!codes.length){toast('No score codes found');return}
-  let ok=0,dup=0,bad=0;for(const c of codes){let d;try{d=decodeCode(c)}catch(e){bad++;continue}
-    if(ALL.some(r=>r&&r.ts===d.ts&&nm(r.name).toLowerCase()===d.name.toLowerCase())){dup++;continue}
-    try{if(db&&dbState==='live')await db.collection('results').add(d);else{const loc=localResults();loc.push(d);store.set('results',loc);ALL=localResults()}ok++}catch(e){bad++}}
-  $('impBox').value='';$('impNote').textContent=`Added ${ok}`+(dup?` · ${dup} already on the board`:'')+(bad?` · ${bad} couldn't be read`:'');renderCoach()};
-$('btnNewCode').onclick=()=>{coachCode=newCode();store.set('coachCode',coachCode);selQ=null;renderCoach()};
-$('coachCodeIn').addEventListener('input',e=>{const c=e.target.value.replace(/\D/g,'');if(c.length===4){coachCode=c;store.set('coachCode',c);selQ=null;renderCoach()}});
+$('chkBtn').onclick=()=>{const v=($('chkIn').value||'').replace(/\D/g,'');const n=v.length===5?gcheck(v):0;
+  $('chkOut').innerHTML=n?`<div class="detail" style="border-left-color:#2e9e44"><b style="color:#2e9e44;font-size:20px">✔ Real code: ${n} in a row</b></div>`:`<div class="detail" style="border-left-color:#eb001a"><b style="color:#eb001a;font-size:20px">✗ Not a valid code</b></div>`};
+$('chkIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('chkBtn').click()});
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>pickTab(t.dataset.tab));
 $('qSearch').addEventListener('input',renderPlays);
 $('btnAddPlay').onclick=()=>openEditor(null);
@@ -1340,7 +1321,9 @@ let quitArm=0;$('btnQuit').onclick=()=>{const now=Date.now();if(now-quitArm<2500
 $('btnNext').onclick=next;$('btnWatch').onclick=showOutcome;
 $('btnReplay').onclick=()=>{if(!curS)return;if(answered)showOutcome();else playScene(GF,curS,$('ptag'),()=>{})};
 $('btn5050').onclick=()=>{if(locked||G.used5050)return;G.used5050=true;$('btn5050').disabled=true;const btns=document.querySelectorAll('.ans');shuffle(curOpts.map((o,k)=>o.ok?-1:k).filter(k=>k>=0),Math.random).slice(0,2).forEach(k=>{btns[k].classList.add('gone');btns[k].disabled=true})};
-if(PE){$('coachCard').innerHTML='<h2>Narrator</h2><button class="btn ghost" id="btnVoice" style="margin-top:0">Narrator: <span id="voiceLbl">On</span></button><div class="note">After each round, copy your score code and text it to Coach.</div><div id="dbNote"></div>';setVoiceUI();$('btnVoice').onclick=()=>{voiceOn=!voiceOn;store.set('voice',voiceOn);setVoiceUI();if(voiceOn)speak('Narrator on. Let\u2019s play ball!')}}
+if(PE){$('coachCard').innerHTML='<h2>Narrator</h2><button class="btn ghost" id="btnVoice" style="margin-top:0">Narrator: <span id="voiceLbl">On</span></button><div class="note">Beat your Gauntlet high score to get a code to text Coach.</div><div id="dbNote"></div>';setVoiceUI();$('btnVoice').onclick=()=>{voiceOn=!voiceOn;store.set('voice',voiceOn);setVoiceUI();if(voiceOn)speak('Narrator on. Let\u2019s play ball!')}}
+document.querySelectorAll('img[data-lg]').forEach(i=>i.src=LOGO);
+document.querySelectorAll('img[data-lg]').forEach(i=>i.src=LOGO);
 document.querySelectorAll('img[data-lg]').forEach(i=>i.src=LOGO);
 document.querySelectorAll('img[data-lg]').forEach(i=>i.src=LOGO);
 document.querySelectorAll('img[data-lg]').forEach(i=>i.src=LOGO);

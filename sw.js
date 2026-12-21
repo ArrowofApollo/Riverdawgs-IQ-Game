@@ -1,5 +1,5 @@
 // RiverDawgs Baseball IQ - offline support. Change VERSION when you upload a new index.html.
-const VERSION = 'rdiq-v1';
+const VERSION = 'rdiq-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

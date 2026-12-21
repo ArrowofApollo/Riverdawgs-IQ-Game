@@ -2,7 +2,7 @@
 
 A game-show style baseball awareness game for the RiverDawgs 10u team, built on the RiverDawgs Defensive Guidebook.
 
-**Play it:** https://arrowofapollo.github.io/riverdawgs-iq-game/
+**Play it:** https://arrowofapollo.github.io/Riverdawgs-IQ-Game/
 
 - Works in any phone browser (Android or iPhone), no account needed.
 - Add it to your home screen: Android (Chrome) ⋮ → Add to Home screen · iPhone (Safari) Share → Add to Home Screen.

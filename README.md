@@ -8,4 +8,4 @@ A game-show style baseball awareness game for the RiverDawgs 10u team, built on 
 - Add it to your home screen: Android (Chrome) ⋮ → Add to Home screen · iPhone (Safari) Share → Add to Home Screen.
 - Beat your Gauntlet high score to earn a 5-digit code, then text it to Coach.
 
-To update the game, replace `index.html` and change `VERSION` in `sw.js`.
+To update the plays, use **Publish to players** in the coach app and upload the new `plays.json` here.

@@ -236,6 +236,7 @@ table.lb td.n{text-align:right;font-weight:700}
       <h2>Plays in the Gauntlet</h2>
       <div id="editGate" class="note err" style="display:none;margin-top:0">Only the coach (the app's owner) can change plays.</div>
       <div class="row"><button class="btn red" id="btnAddPlay" style="margin-top:0">+ Add a play</button><button class="btn" id="btnReorder" style="margin-top:0">Reorder</button></div>
+      <button class="btn ghost" id="btnPublish">Publish to players</button>
       <div id="ordBar" style="display:none"><div class="hint" style="margin-top:10px">Use the arrows, or type a new number, to move a play. The Gauntlet runs in this order.</div><div class="row"><button class="btn ghost" id="ordReset" style="margin-top:0">Guidebook order</button><button class="btn ghost" id="ordCancel" style="margin-top:0">Cancel</button><button class="btn red" id="ordSave" style="margin-top:0">Save order</button></div></div>
       <input class="inp" id="qSearch" placeholder="Search plays" style="font-size:16px;margin-top:10px">
       <div class="note" id="qCount"></div>
@@ -1107,7 +1108,7 @@ async function removeQ(id){
 }
 function initDb(){
   const has=!PE&&window.claude&&window.claude.use;
-  if(!has){dbState='local';ALL=localResults();setLocalQ();updateDbNote();return}
+  if(!has){dbState='local';ALL=localResults();setLocalQ();updateDbNote();if(PE)loadPlaysFile();return}
   const to=setTimeout(()=>{if(dbState==='loading'){dbState='local';ALL=localResults();setLocalQ();updateDbNote();renderCoach()}},10000);
   window.claude.use('user').then(u=>{if(u)u.isOwner().then(v=>{canEditQ=!!v;renderPlays()})}).catch(()=>{});
   window.claude.use('db').then(d=>{
@@ -1117,6 +1118,27 @@ function initDb(){
       ()=>{clearTimeout(to);dbState='local';ALL=localResults();updateDbNote();renderCoach()});
     db.collection('questions').limit(1000).onSnapshot(snap=>{const q={};snap.docs.forEach(x=>{q[x.id]=Object.assign({_id:x.id},x.data())});QDOCS=q;buildActive();renderPlays();renderCoach()},()=>{setLocalQ()});
   }).catch(()=>{clearTimeout(to);dbState='local';ALL=localResults();setLocalQ();updateDbNote()});
+}
+function playsPayload(){const q={};Object.keys(QDOCS).forEach(k=>{const d=QDOCS[k];if(!d)return;if(k==='order'&&Array.isArray(d.ids))q.order={ids:d.ids.slice()};else if(k[0]==='b'||k[0]==='c'){const x={};if(d.deleted)x.deleted=true;if(d.data)x.data=d.data;if(d.createdAt)x.createdAt=d.createdAt;q[k]=x}});
+  return JSON.stringify({app:'riverdawgs-iq',version:1,published:new Date().toISOString(),count:ACTIVE.length,qdocs:q})}
+function loadPlaysFile(){fetch('plays.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+  if(!j||j.app!=='riverdawgs-iq'||!j.qdocs||typeof j.qdocs!=='object')return;const q={};Object.keys(j.qdocs).forEach(k=>{if(/^(order|[bc][A-Za-z0-9]{1,40})$/.test(k))q[k]=Object.assign({_id:k},j.qdocs[k])});
+  QDOCS=q;buildActive();renderPlays()}).catch(()=>{})}
+let dl=null;
+async function publishPlayers(){
+  const json=playsPayload();if(!dl){try{dl=await window.claude.use('downloads')}catch(e){dl=null}}
+  openOv(`<h2>Publish to players</h2><p>Your plays (${ACTIVE.length} in the Gauntlet, with your order, edits and deletions) go into one file named <b>plays.json</b>.</p>
+  <div style="text-align:left"><div class="lab" style="margin-top:12px">1 · Save the file</div>
+  ${dl?'<button class="btn red" id="pubDl" style="margin-top:0">Download plays.json</button>':''}
+  <button class="btn ghost" id="pubCopy">${dl?'Or copy it instead':'Copy the file text'}</button>
+  <div class="lab" style="margin-top:14px">2 · Put it on GitHub</div>
+  <p style="text-align:left">Open your <b>Riverdawgs-IQ-Game</b> repository → <b>Add file</b> → <b>Upload files</b> → pick <b>plays.json</b> → <b>Commit changes</b>. It replaces the old one.</p>
+  <p style="text-align:left;font-size:13px">If you copied it: <b>Add file</b> → <b>Create new file</b> (or open plays.json and tap the pencil), name it <b>plays.json</b>, paste, then <b>Commit changes</b>.</p>
+  <p style="text-align:left;font-size:13px">Kids get the new plays the next time they open the game.</p></div>
+  <button class="btn" id="pubClose">Close</button>`);
+  if($('pubDl'))$('pubDl').onclick=()=>{dl.save({filename:'plays.json',data:json}).then(()=>toast('Saved plays.json')).catch(()=>toast('Download didn\u2019t finish — try Copy instead'))};
+  $('pubCopy').onclick=()=>{try{navigator.clipboard.writeText(json).then(()=>toast('Copied — paste it into plays.json on GitHub'),()=>toast('Could not copy on this device'))}catch(e){toast('Could not copy on this device')}};
+  $('pubClose').onclick=closeOv;
 }
 function updateDbNote(){const n=$('dbNote'),t=$('liveTag');
   if(dbState==='live'){n.textContent='Team scoreboard is live — results from every device show up.';t.textContent='● LIVE';t.style.color='#2e9e44'}
@@ -1152,7 +1174,7 @@ function pDetail(P){const p=P[selPlayer];const ms=Object.entries(p.miss).sort((a
 let ordMode=false,ORD=[];
 function renderPlays(){
   if(!$('tPlays'))return;
-  $('editGate').style.display=canEditQ?'none':'block';$('btnAddPlay').disabled=!canEditQ||ordMode;$('btnReorder').style.display=canEditQ&&!ordMode?'':'none';
+  $('editGate').style.display=canEditQ?'none':'block';$('btnAddPlay').disabled=!canEditQ||ordMode;$('btnReorder').style.display=canEditQ&&!ordMode?'':'none';$('btnPublish').style.display=canEditQ&&!ordMode?'':'none';
   $('ordBar').style.display=ordMode?'':'none';$('qSearch').style.display=ordMode?'none':'';
   if(ordMode){
     $('qCount').textContent=`${ORD.length} plays — reordering`;
@@ -1256,7 +1278,7 @@ function nearestDot(p,filter){let best=null,bd=22;Object.keys(EF.dots).forEach(w
 $('edField').addEventListener('pointerdown',e=>{
   if(!ED)return;const p=svgPoint($('edField'),e);
   if(edStep===1){
-    if(mode1==='ball'){ED.h.at=rnd(p);ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;if(!ED.h.f.length){let b=null,bd=1e9;FIELDERS.forEach(f=>{const d=dist(ED.start[f],p);if(d<bd){bd=d;b=f}});ED.h.f=[b]}drawEditor();return}
+    if(mode1==='ball'){ED.h.at=rnd(p);ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;ED.h.to=null;if(!ED.h.f.length){let b=null,bd=1e9;FIELDERS.forEach(f=>{const d=dist(ED.start[f],p);if(d<bd){bd=d;b=f}});ED.h.f=[b]}drawEditor();return}
     const w=nearestDot(p,w=>FIELDERS.includes(w));if(w){drag={w,step:1};$('edField').setPointerCapture(e.pointerId)}
   } else if(edStep===3){
     if(mode3==='move'){const w=nearestDot(p);if(w){drag={w,step:3};$('edField').setPointerCapture(e.pointerId)}}
@@ -1306,6 +1328,7 @@ $('chkIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('chkBtn').click()
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>pickTab(t.dataset.tab));
 $('qSearch').addEventListener('input',renderPlays);
 $('btnAddPlay').onclick=()=>openEditor(null);
+$('btnPublish').onclick=publishPlayers;
 $('btnReorder').onclick=()=>{ordMode=true;ORD=ACTIVE.map(x=>x.id);renderPlays()};
 $('ordCancel').onclick=()=>{ordMode=false;renderPlays()};
 $('ordReset').onclick=()=>{const b=BUILTIN.map(x=>x.id).filter(id=>ORD.includes(id));ORD=b.concat(ORD.filter(id=>!b.includes(id)));renderPlays()};
@@ -1317,6 +1340,7 @@ $('btnNext').onclick=next;$('btnWatch').onclick=showOutcome;
 $('btnReplay').onclick=()=>{if(!curS)return;if(answered)showOutcome();else playScene(GF,curS,$('ptag'),()=>{})};
 $('btn5050').onclick=()=>{if(locked||G.used5050)return;G.used5050=true;$('btn5050').disabled=true;const btns=document.querySelectorAll('.ans');shuffle(curOpts.map((o,k)=>o.ok?-1:k).filter(k=>k>=0),Math.random).slice(0,2).forEach(k=>{btns[k].classList.add('gone');btns[k].disabled=true})};
 if(PE){$('coachCard').innerHTML='<h2>Narrator</h2><button class="btn ghost" id="btnVoice" style="margin-top:0">Narrator: <span id="voiceLbl">On</span></button><div class="note">Beat your Gauntlet high score to get a code to text Coach.</div><div id="dbNote"></div>';setVoiceUI();$('btnVoice').onclick=()=>{voiceOn=!voiceOn;store.set('voice',voiceOn);setVoiceUI();if(voiceOn)speak('Narrator on. Let\u2019s play ball!')}}
+document.querySelectorAll('img[data-lg]').forEach(i=>i.src=LOGO);
 document.querySelectorAll('img[data-lg]').forEach(i=>i.src=LOGO);
 document.querySelectorAll('img[data-lg]').forEach(i=>i.src=LOGO);
 document.querySelectorAll('img[data-lg]').forEach(i=>i.src=LOGO);

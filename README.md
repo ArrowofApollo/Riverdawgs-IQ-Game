@@ -1,6 +1,6 @@
-# RiverDawgs Baseball IQ — Player Edition
+# Riverdawgs Baseball IQ — Player Edition
 
-A game-show style baseball awareness game for the RiverDawgs 10u team, built on the RiverDawgs Defensive Guidebook.
+A game-show style baseball awareness game for the Riverdawgs 10u team, built on the Riverdawgs Defensive Guidebook.
 
 **Play it:** https://arrowofapollo.github.io/Riverdawgs-IQ-Game/
 
